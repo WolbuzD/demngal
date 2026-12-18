@@ -1,5 +1,5 @@
 import type {
-  ChatId, ExpertTask, LoginMethod, Profile, Prompt, PromptKind, Recording, ReportReason, Session,
+  ChatId, ExpertTask, LoginMethod, MeaningCheck, Profile, Prompt, PromptKind, Recording, ReportReason, Session,
 } from "../types";
 
 export type PromptFilter = "mix" | Exclude<PromptKind, "studio">;
@@ -37,7 +37,10 @@ export interface Backend {
   // --- Experts chat (15a) ---
   nextExpertTask(doneIds: string[]): Promise<ExpertTask | null>;
   getTaskAudio(taskId: string): Promise<Blob | string | null>;
-  submitExpertTask(taskId: string, result: { text: string; model?: string; cantTell?: boolean }): Promise<void>;
+  submitExpertTask(
+    taskId: string,
+    result: { text: string; model?: string; cantTell?: boolean; meaningCheck?: MeaningCheck },
+  ): Promise<void>;
 
   // --- account deletion (13) ---
   sendDeleteCode(): Promise<void>;

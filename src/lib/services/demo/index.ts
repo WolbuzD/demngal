@@ -168,12 +168,14 @@ export const demoBackend: Backend = {
         if (r() < 0.3) unsure.push(j);
       }
       const w2 = w.map((x, j) => (r() < 0.35 ? DRAFT_POOL[(j * 7 + 3) % DRAFT_POOL.length] : x));
-      const prompt = DEMO_PROMPTS.filter((p) => p.kind === "sentence")[i];
+      // demo: two sentence recordings, then one picture description (no meaning check for pictures)
+      const prompt = i === 3 ? DEMO_PROMPTS.filter((p) => p.kind === "picture")[0] : DEMO_PROMPTS.filter((p) => p.kind === "sentence")[i];
       return {
         type: "transcribe",
         id,
         durationSec: 2 + r() * 3,
         promptText: prompt.fr,
+        promptKind: prompt.kind as "sentence" | "picture",
         mainDraft: { text: w.join(" "), unsure, model: config.asrMainModel },
         secondDraft: { text: w2.join(" "), model: config.asrSecondModel },
       } satisfies ExpertTask;
@@ -186,7 +188,11 @@ export const demoBackend: Backend = {
     return demoSound(hash(taskId), 2.5).blob;
   },
 
-  async submitExpertTask() {
+  async submitExpertTask(taskId, result) {
+    // real app: saved on the transcript row (text, model used, meaning_check) for the admin to confirm
+    const s = currentUser();
+    const k = "expert_results_" + s.userId;
+    ls.set(k, { ...ls.get<Record<string, unknown>>(k, {}), [taskId]: { ...result, at: new Date().toISOString() } });
     await sleep(300);
   },
 

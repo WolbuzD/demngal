@@ -68,8 +68,10 @@ export interface TranscribeTask {
   type: "transcribe";
   id: string;
   durationSec: number;
-  /** Prompt the speaker saw, in the language they saw it. */
+  /** Prompt the speaker saw, in the language they saw it. Hidden in step 1 (transcribe), shown in step 2 (meaning check). */
   promptText: string;
+  /** Only word/sentence recordings get the step-2 meaning check (they can become translation pairs). */
+  promptKind: "word" | "sentence" | "picture" | "story" | "read";
   mainDraft: { text: string; unsure: number[]; model: string };
   secondDraft: { text: string; model: string };
 }
@@ -81,3 +83,9 @@ export interface TranslateTask {
   fr: string;
 }
 export type ExpertTask = TranscribeTask | TranslateTask;
+
+/**
+ * Step 2 answer for word/sentence recordings: does the Pular mean the prompt?
+ * yes = translation pair + speech; partly = flagged for admin review; no = speech only, not a translation pair.
+ */
+export type MeaningCheck = "yes" | "partly" | "no";
