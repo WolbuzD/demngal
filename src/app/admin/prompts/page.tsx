@@ -312,7 +312,9 @@ function CsvImport({ existing, onClose, onDone }: { existing: AdminPrompt[]; onC
     const head = data[0].map((h) => h.trim().toLowerCase());
     const col = (n: string) => head.indexOf(n);
     if (col("fr") < 0 || col("en") < 0 || col("kind") < 0) return setErr(`Header must include: ${CSV_HEAD.join(", ")}`);
-    const seen = new Set(existing.map((p) => (p.fr + "|" + p.en).toLowerCase()));
+    // studio / read prompts are identified by their Pular text, the rest by FR + EN
+    const keyOf = (x: { fr: string; en: string; pular?: string }) => (x.pular ? "p|" + x.pular : x.fr + "|" + x.en).toLowerCase();
+    const seen = new Set(existing.map((p) => keyOf({ fr: p.fr, en: p.en, pular: p.audience === "studio" || p.kind === "read" ? p.pular : undefined })));
     setRows(
       data.slice(1).map((r) => {
         const get = (n: string) => (col(n) >= 0 ? (r[col(n)] ?? "").trim() : "");
@@ -331,8 +333,9 @@ function CsvImport({ existing, onClose, onDone }: { existing: AdminPrompt[]; onC
         else if (f.kind === "picture") problem = "pictures: add them in the form";
         else if ((f.audience === "studio" || f.kind === "read") && !f.pular) problem = "needs pular_text";
         else if (f.audience !== "studio" && f.kind !== "read" && (!f.fr || !f.en)) problem = "needs fr and en";
-        else if (seen.has((f.fr + "|" + f.en).toLowerCase())) problem = "duplicate, skipped";
-        seen.add((f.fr + "|" + f.en).toLowerCase());
+        const key = keyOf({ fr: f.fr, en: f.en, pular: f.audience === "studio" || f.kind === "read" ? f.pular : undefined });
+        if (!problem && seen.has(key)) problem = "duplicate, skipped";
+        if (!problem) seen.add(key);
         return { f, problem };
       }),
     );
