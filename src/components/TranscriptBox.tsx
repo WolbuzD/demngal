@@ -25,6 +25,7 @@ export function TranscriptBox({
   onModel,
   placeholder,
   label,
+  footer,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -34,6 +35,8 @@ export function TranscriptBox({
   placeholder?: string;
   /** Badge above the box; default "AI draft, not verified". */
   label?: React.ReactNode;
+  /** Replaces the "unsure words · Draft from" line under the box. */
+  footer?: React.ReactNode;
 }) {
   const { t } = useApp();
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -125,7 +128,8 @@ export function TranscriptBox({
           placeholder={placeholder}
         />
       </div>
-      {main && (
+      {main && footer !== undefined && <p className="mt-1 text-[12px] text-muted">{footer}</p>}
+      {main && footer === undefined && (
         <p className="mt-1 text-[12px] text-muted">
           {current?.unsure?.length ? t("unsureHint") + " · " : ""}
           {t("modelUsed", { m: current?.model ?? "" })}

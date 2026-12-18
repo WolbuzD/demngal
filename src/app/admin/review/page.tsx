@@ -93,7 +93,7 @@ export default function ReviewPage() {
         </div>
         <label className="relative mb-2 block">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input className="field pl-9" placeholder="Search prompt, nickname, transcript…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="field pl-9!" placeholder="Search prompt, nickname, transcript…" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
           {list.length === 0 && <li className="p-4 text-muted">Nothing here.</li>}
@@ -118,7 +118,7 @@ export default function ReviewPage() {
       {current && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-[#f6f4ee] p-3 md:static md:z-auto md:flex-1 md:bg-transparent md:p-0">
           <Detail
-            key={current.id}
+            key={`${current.id}-${current.status}-${current.transcript ?? ""}`}
             s={current}
             speaker={speakers[current.speakerId]}
             onClose={() => setOpenId(null)}
@@ -174,6 +174,8 @@ function Detail({
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const decided = s.status !== "pending";
+  const verified = !!s.transcript;
+  const verifiedNote = s.verifiedBy === "trusted_expert" ? `Approved · trusted Expert ${s.expert?.nickname ?? ""}`.trim() : "Verified by admin";
 
   const lang = otherLang ? (s.shownLang === "fr" ? "en" : "fr") : s.shownLang;
   const promptText = lang === "fr" ? s.promptFr : s.promptEn;
@@ -256,18 +258,25 @@ function Detail({
                 setText(v);
                 setErr("");
               }}
-              main={s.expert ? { text: s.expert.text, unsure: [], model: "Expert " + s.expert.nickname } : s.aiDraft}
-              second={s.expert ? s.aiDraft : s.secondDraft}
+              main={
+                verified
+                  ? { text: s.transcript ?? "", unsure: [], model: verifiedNote }
+                  : s.expert
+                    ? { text: s.expert.text, unsure: [], model: "Expert " + s.expert.nickname }
+                    : s.aiDraft
+              }
+              second={verified ? undefined : s.expert ? s.aiDraft : s.secondDraft}
+              footer={verified ? `${verifiedNote} · edit and press Save to change it` : undefined}
               onModel={setModel}
               label={
-                s.transcript ? (
-                  <Badge tone="green">Verified text</Badge>
+                verified ? (
+                  <Badge tone="green">{s.status === "speech_only" ? "Verified text · speech only" : "Verified text"}</Badge>
                 ) : s.expert ? (
                   <Badge tone="blue">Expert {s.expert.nickname}&apos;s text · waiting for your OK</Badge>
                 ) : undefined
               }
             />
-            {s.expert && (
+            {(s.expert || verified) && (
               <button className="mt-1 text-[13px] font-semibold text-green underline" onClick={() => setShowAi((x) => !x)}>
                 {showAi ? "Hide" : "Show"} AI draft
               </button>
@@ -313,7 +322,7 @@ function Detail({
                 Reject…
               </button>
               <button className="btn btn-primary flex-[1.4]" disabled={busy} onClick={approve}>
-                {decided ? "Save" : s.expert && text === s.expert.text ? "Approve Expert's text" : "Approve"}
+                {decided ? "Save changes" : s.expert && text === s.expert.text ? "Approve Expert's text" : "Approve"}
               </button>
             </div>
           ) : (
