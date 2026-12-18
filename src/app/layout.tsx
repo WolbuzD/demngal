@@ -17,6 +17,8 @@ export const metadata: Metadata = {
       { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
       { url: "/icons/favicon-16.png", sizes: "16x16", type: "image/png" },
     ],
+    // iPhone home-screen icon. Without this line iOS draws a plain letter instead of the logo.
+    apple: [{ url: "/icons/apple-touch-icon-180.png", sizes: "180x180", type: "image/png" }],
   },
   formatDetection: { telephone: false },
 };
