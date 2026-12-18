@@ -185,20 +185,44 @@ class Drafter:
     @modal.enter()
     def load(self):
         import torch
-        from transformers import AutoModelForCTC, AutoProcessor
 
         self.torch = torch
         self.models = {}
         for col, m in MODELS.items():
-            kw = {"target_lang": m["target_lang"], "ignore_mismatched_sizes": True} if m["target_lang"] else {}
-            print(f"loading {m['id']} …", flush=True)
-            proc = AutoProcessor.from_pretrained(m["id"], **kw)
-            # same loading as notebook 03 (fp32, then half on the GPU)
-            model = AutoModelForCTC.from_pretrained(m["id"], **kw).to("cuda").half().eval()
-            gc.collect()
-            print(f"loaded {m['id']}", flush=True)
-            self.models[col] = (proc, model, m["label"])
+            try:
+                self.models[col] = self._load_one(m)
+                print(f"loaded {m['id']} -> {col}", flush=True)
+            except Exception as e:  # one model failing must not stop the other
+                print(f"SKIPPING {m['id']} ({col}): could not load: {e!r}", flush=True)
+        if "ai_draft" not in self.models:
+            raise RuntimeError("main model (A) did not load; see the log above")
         hf_cache.commit()   # keep downloaded weights for the next cold start
+
+    def _load_one(self, m: dict):
+        from transformers import AutoModelForCTC, AutoProcessor, AutoTokenizer, Wav2Vec2FeatureExtractor, Wav2Vec2Processor
+
+        print(f"loading {m['id']} …", flush=True)
+        if m["target_lang"]:
+            # MMS base + language adapter. The "lm_head … newly initialized" warning is expected
+            # here: transformers loads the base, then swaps in the "ful" adapter and its head.
+            kw = {"target_lang": m["target_lang"], "ignore_mismatched_sizes": True}
+            proc = AutoProcessor.from_pretrained(m["id"], **kw)
+            model = AutoModelForCTC.from_pretrained(m["id"], **kw)
+        else:
+            try:
+                proc = AutoProcessor.from_pretrained(m["id"])
+            except OSError:
+                # some fine-tuned repos ship only the tokenizer: the audio settings are the
+                # standard MMS ones (16 kHz, normalised), so borrow them from the base model
+                proc = Wav2Vec2Processor(
+                    feature_extractor=Wav2Vec2FeatureExtractor.from_pretrained("facebook/mms-1b-all"),
+                    tokenizer=AutoTokenizer.from_pretrained(m["id"]),
+                )
+            model = AutoModelForCTC.from_pretrained(m["id"])
+        # same as notebook 03: load in fp32, then half precision on the GPU
+        model = model.to("cuda").half().eval()
+        gc.collect()
+        return proc, model, m["label"]
 
     def transcribe(self, col: str, audio) -> dict:
         torch = self.torch
@@ -228,7 +252,7 @@ class Drafter:
             t = time.time()
             try:
                 audio = decode_audio(db.audio(it["audio_path"]))
-                fields = {col: self.transcribe(col, audio) for col in MODELS}
+                fields = {col: self.transcribe(col, audio) for col in self.models}
                 fields["drafted_at"] = now_iso()
                 fields["draft_error"] = None
                 db.save(it["id"], fields)
