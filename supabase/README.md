@@ -15,16 +15,18 @@ Keys never go in chat, in GitHub or in documents: only in Vercel and Bitwarden.
 
 ## 2. Email login with a 6-digit code
 
-1. **Authentication → Sign In / Providers → Email**: keep it on. Set
-   **Email OTP length = 6** and **Email OTP expiration = 600** (10 minutes).
-2. **Authentication → Emails → Templates**: in **both** "Magic link" and
+1. **Authentication → Sign In / Providers → Email**: keep "Enable magic links
+   and email OTP" on. Set **Email OTP length = 6** and **Email OTP
+   expiration = 600** (10 minutes). Save.
+2. **Authentication → Emails → SMTP Settings** → enable custom SMTP (Resend).
+   Supabase only lets you edit the email templates after this step.
+   Host `smtp.resend.com`, port `465`, username `resend`, password = your
+   Resend API key, sender email `no-reply@demngalpular.com`, sender name
+   `Ɗemngal`. (Supabase's built-in email only sends a few emails per hour.)
+3. **Authentication → Emails → Templates**: in **both** "Magic link or OTP" and
    "Confirm signup", paste [`email-templates/code.html`](email-templates/code.html)
    as the body and use the subject `Ɗemngal: votre code / your code`.
    (Without this, Supabase sends a link instead of a code and login fails.)
-3. **Authentication → Emails → SMTP Settings** → enable custom SMTP (Resend):
-   host `smtp.resend.com`, port `465`, username `resend`, password = your
-   Resend API key, sender `code@demngalpular.com`, sender name `Ɗemngal`.
-   (Supabase's built-in email only sends a few emails per hour.)
 
 ## 3. Your admin account
 
