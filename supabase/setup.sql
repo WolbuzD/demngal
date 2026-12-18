@@ -429,3 +429,12 @@ drop policy if exists prompt_audio_admin on storage.objects;
 create policy prompt_audio_admin on storage.objects for all to authenticated
   using (bucket_id = 'prompt-audio' and public.is_admin())
   with check (bucket_id = 'prompt-audio' and public.is_admin());
+
+-- ---------------------------------------------------------------------
+-- 5. Server key (service_role): used only by our servers (AI drafts on
+--    Modal, account deletion). Newer Supabase projects don't grant it
+--    table rights automatically.
+-- ---------------------------------------------------------------------
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant execute on all functions in schema public to service_role;
