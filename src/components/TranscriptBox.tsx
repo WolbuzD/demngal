@@ -24,6 +24,7 @@ export function TranscriptBox({
   second,
   onModel,
   placeholder,
+  label,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -31,6 +32,8 @@ export function TranscriptBox({
   second?: Draft;
   onModel?: (model: string) => void;
   placeholder?: string;
+  /** Badge above the box; default "AI draft, not verified". */
+  label?: React.ReactNode;
 }) {
   const { t } = useApp();
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -72,7 +75,7 @@ export function TranscriptBox({
     <div>
       {main && (
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
-          <span className="rounded-full bg-flag-yellow/40 px-2 py-0.5 font-semibold">{t("aiDraft")}</span>
+          {label ?? <span className="rounded-full bg-flag-yellow/40 px-2 py-0.5 font-semibold">{t("aiDraft")}</span>}
           {second && !undo && (
             <button
               type="button"

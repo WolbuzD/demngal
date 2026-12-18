@@ -3,7 +3,8 @@
  * (localStorage + IndexedDB). Login code is always config.demoCode.
  */
 import { config } from "../../config";
-import { DEMO_PROMPTS, DEMO_TRANSLATE, DRAFT_POOL } from "../../demo-data";
+import { DEMO_PROMPTS, DRAFT_POOL } from "../../demo-data";
+import { activePrompts } from "./promptStore";
 import { deleteAudio, getAudio, putAudio } from "../../idb";
 import type { ChatId, ExpertTask, Profile, Prompt, Recording, Session } from "../../types";
 import { hash, ls, rng, sleep, uid } from "../../util";
@@ -105,13 +106,14 @@ export const demoBackend: Backend = {
   async nextPrompt(chat, filter, profile, skipIds) {
     const s = currentUser();
     const done = new Set([...ls.get<string[]>(doneKey(s.userId, chat), []), ...skipIds]);
-    if (chat === "studio") return DEMO_PROMPTS.find((p) => p.kind === "studio" && !done.has(p.id)) ?? null;
+    if (chat === "studio") return activePrompts("studio").find((p) => !done.has(p.id)) ?? null;
+    const pool = activePrompts("everyone");
     const kinds = kindsFor(filter, profile);
     // rotate through kinds so "Mix" feels varied
     const n = done.size;
     for (let i = 0; i < kinds.length; i++) {
       const kind = kinds[(n + i) % kinds.length];
-      const p = DEMO_PROMPTS.find((x) => x.kind === kind && !done.has(x.id));
+      const p = pool.find((x) => x.kind === kind && !done.has(x.id));
       if (p) return p;
     }
     return null;
@@ -180,8 +182,8 @@ export const demoBackend: Backend = {
         secondDraft: { text: w2.join(" "), model: config.asrSecondModel },
       } satisfies ExpertTask;
     }
-    const t = DEMO_TRANSLATE.find((x) => !done.has(x.id));
-    return t ? { type: "translate", ...t } : null;
+    const t = activePrompts("experts").find((x) => !done.has(x.id) && (x.kind === "sentence" || x.kind === "story"));
+    return t ? { type: "translate", id: t.id, size: t.kind === "story" ? "story" : "sentence", en: t.en, fr: t.fr } : null;
   },
 
   async getTaskAudio(taskId) {

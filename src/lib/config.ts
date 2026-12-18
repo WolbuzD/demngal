@@ -16,6 +16,10 @@ export const config = {
   /** Demo login code. Only used when backend = "demo". */
   demoCode: "123456",
 
+  /** Demo admin login (demo only; the real admin account is made by hand in Supabase). */
+  demoAdminEmail: "admin@demngalpular.com",
+  demoAdminPassword: "demo-admin",
+
   /** Daily goal badge on the chat list. The admin will set this in Settings (A6) later. */
   dailyGoal: Number(process.env.NEXT_PUBLIC_DAILY_GOAL ?? 20),
 
