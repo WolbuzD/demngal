@@ -21,6 +21,7 @@ SUPABASE_SECRET_KEY (see asr/README.md).
 """
 from __future__ import annotations
 
+import gc
 import os
 import subprocess
 import time
@@ -172,6 +173,8 @@ def draft_from(words: list[str], confs: list[float], label: str) -> dict:
 @app.cls(
     image=gpu_image,
     gpu="T4",
+    cpu=4,
+    memory=16384,          # two 1B models pass through RAM while loading
     secrets=[secret],
     volumes={"/cache": hf_cache},
     scaledown_window=60,   # shut down 1 minute after the last batch (saves credit)
@@ -188,8 +191,12 @@ class Drafter:
         self.models = {}
         for col, m in MODELS.items():
             kw = {"target_lang": m["target_lang"], "ignore_mismatched_sizes": True} if m["target_lang"] else {}
+            print(f"loading {m['id']} …", flush=True)
             proc = AutoProcessor.from_pretrained(m["id"], **kw)
+            # same loading as notebook 03 (fp32, then half on the GPU)
             model = AutoModelForCTC.from_pretrained(m["id"], **kw).to("cuda").half().eval()
+            gc.collect()
+            print(f"loaded {m['id']}", flush=True)
             self.models[col] = (proc, model, m["label"])
         hf_cache.commit()   # keep downloaded weights for the next cold start
 
