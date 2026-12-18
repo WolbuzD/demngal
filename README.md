@@ -24,6 +24,20 @@ Admin pages, Supabase, the AI draft (ASR) server and real login codes come in th
 | 15a | Experts chat (transcript box) | `/chats/experts` |
 | 15b | Studio chat (voice consent first) | `/chats/studio` |
 
+### Admin (Thierno only, English)
+
+| # | Page | Route |
+|---|---|---|
+| — | Sign in | `/admin/login` (demo: `admin@demngalpular.com` / `demo-admin`) |
+| A1 | Overview: hours vs V1 targets, speakers, read share, AI draft error rate | `/admin` |
+| A2 | Review: 0.75× player, transcript box, meaning check, approve / reject reasons, bin, send to Studio | `/admin/review` |
+| A3 | Prompts: form + CSV import, audience, active on/off, versions, read-aloud audio status | `/admin/prompts` |
+| A4 | Speakers: roles (Expert / Studio), trusted Expert, not-usable rate, split per speaker, freeze | `/admin/people` |
+| A5 | Export: metadata + text pairs by purpose (asr / mt / tts), CSV or JSON, no contact data | `/admin/export` |
+| A6 | Settings: AI draft model names, daily goal, spot-check share, invite text | `/admin/settings` |
+
+In demo mode the admin pages show 16 sample speakers plus the people and recordings made on the same phone, so you can record in the app and then review it in the admin.
+
 In demo mode, **My profile** has a "Demo only" box to switch on the Expert and Studio roles for yourself, simulate a weak network, and reset the demo.
 
 ## Run it on your computer
