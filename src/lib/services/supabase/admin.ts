@@ -163,9 +163,19 @@ export const supabaseAdmin: AdminBackend = {
     must(await sb().from("prompts").update({ active }).eq("id", id));
   },
 
-  async generatePromptAudio(): Promise<AdminPrompt> {
-    // Comes with the Google Cloud TTS step (server route; the key stays on the server).
-    throw new Error("Prompt audio is not connected yet (Google TTS step). The Listen button uses the phone voice until then.");
+  async generatePromptAudio(id): Promise<AdminPrompt> {
+    // The server route holds the Google key; we send our login token so it can check we are an admin.
+    const { data } = await sb().auth.getSession();
+    if (!data.session) throw new Error("Please log in again.");
+    const res = await fetch("/api/admin/prompt-audio", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}` },
+      body: JSON.stringify({ id }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(`Could not make the audio: ${body.error ?? res.status}`);
+    const row = must(await sb().from("prompts").select("*").eq("id", id).single()) as PromptRow;
+    return toAdminPrompt(row, 0);
   },
 
   async listSpeakers() {

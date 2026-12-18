@@ -23,6 +23,9 @@ const KINDS_FOR: Record<Audience, PromptKind[]> = {
   studio: ["studio"],
 };
 
+/** Studio lines and read-aloud prompts show Pular text, so they have no FR/EN 🔊 audio. */
+const needsAudio = (p: Pick<AdminPrompt, "audience" | "kind">) => p.audience !== "studio" && p.kind !== "read";
+
 type Form = { kind: PromptKind; audience: Audience; en: string; fr: string; pular: string; topic: string; scene: string };
 const EMPTY: Form = { kind: "sentence", audience: "everyone", en: "", fr: "", pular: "", topic: "", scene: "" };
 
@@ -34,10 +37,31 @@ export default function PromptsPage() {
   const [editing, setEditing] = useState<{ id?: string; f: Form } | null>(null);
   const [csv, setCsv] = useState(false);
   const [busyAudio, setBusyAudio] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<{ done: number; total: number; failed: number } | null>(null);
+  const missing = list.filter((p) => needsAudio(p) && !p.replacedBy && (p.audioState.fr === "missing" || p.audioState.en === "missing"));
+
+  /** "Make all missing": one prompt at a time, so a slow or failing one doesn't block the rest. */
+  async function makeAllMissing() {
+    const todo = [...missing];
+    let failed = 0;
+    let lastError = "";
+    setBulk({ done: 0, total: todo.length, failed: 0 });
+    for (let i = 0; i < todo.length; i++) {
+      try {
+        await adminBackend.generatePromptAudio(todo[i].id);
+      } catch (e) {
+        failed++;
+        lastError = e instanceof Error ? e.message : String(e);
+      }
+      setBulk({ done: i + 1, total: todo.length, failed });
+    }
+    await reload();
+    setBulk(null);
+    if (failed) alert(`${failed} of ${todo.length} failed. Last error: ${lastError}`);
+  }
 
   const reload = useCallback(async () => setList(await adminBackend.listPrompts()), []);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load once
     void reload();
   }, [reload]);
 
@@ -56,6 +80,12 @@ export default function PromptsPage() {
         <button className="btn btn-outline min-h-10" onClick={() => setCsv(true)}>
           <Upload size={18} /> Import CSV
         </button>
+        {(missing.length > 0 || bulk) && (
+          <button className="btn btn-outline min-h-10" disabled={!!bulk} onClick={() => void makeAllMissing()}>
+            <Volume2 size={18} />{" "}
+            {bulk ? `Making audio ${bulk.done}/${bulk.total}…` : `Make all missing audio (${missing.length})`}
+          </button>
+        )}
         <select className="field w-auto min-h-10" value={aud} onChange={(e) => setAud(e.target.value as Audience | "all")} aria-label="Audience">
           <option value="all">All audiences</option>
           {AUD.map((a) => (
@@ -79,9 +109,21 @@ export default function PromptsPage() {
           editId={editing.id}
           uses={editing.id ? list.find((p) => p.id === editing.id)?.uses ?? 0 : 0}
           onCancel={() => setEditing(null)}
-          onSaved={async () => {
+          onSaved={async (id) => {
             setEditing(null);
             await reload();
+            // new or changed text → make its audio right away (if it fails, "Make audio" stays as a retry)
+            const p = (await adminBackend.listPrompts()).find((x) => x.id === id);
+            if (p && needsAudio(p) && (p.audioState.fr === "missing" || p.audioState.en === "missing")) {
+              setBusyAudio(id);
+              try {
+                await adminBackend.generatePromptAudio(id);
+              } catch {
+                /* shown as "missing" with the Make audio button */
+              }
+              setBusyAudio(null);
+              await reload();
+            }
           }}
         />
       )}
@@ -126,7 +168,7 @@ export default function PromptsPage() {
                   <span className="block text-muted">{p.en}</span>
                 </td>
                 <td className="p-2.5 align-top">
-                  {p.audience === "studio" ? (
+                  {!needsAudio(p) ? (
                     <span className="text-[12px] text-muted">not needed</span>
                   ) : (
                     <>
@@ -185,8 +227,8 @@ export default function PromptsPage() {
         </table>
       </div>
       <p className="mt-2 text-[12.5px] text-muted">
-        Audio: in the demo, &quot;Make audio&quot; only marks the files as made. In the real app the server creates one MP3 per language with Google Cloud TTS
-        (the key stays on the server), and you can replace any file with a human recording.
+        Audio: the server makes one MP3 per language (French + English) with Google Cloud Text-to-Speech, and the 🔊 button plays it. Prompts you add
+        with the form get their audio right away; after a CSV import, use &quot;Make all missing audio&quot;. In the demo the files are only marked as made.
       </p>
     </div>
   );
@@ -207,7 +249,7 @@ function PromptForm({
   editId?: string;
   uses: number;
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (id: string) => void;
 }) {
   const [f, setF] = useState<Form>(initial);
   const [err, setErr] = useState("");
@@ -221,8 +263,8 @@ function PromptForm({
     if (!needsPular && (!f.en.trim() || !f.fr.trim())) return setErr("Write both the French and the English.");
     if (needsPular && !f.pular.trim()) return setErr("Studio lines and read-aloud prompts need the verified Pular text.");
     if (f.kind === "picture" && !f.scene) return setErr("Pick a picture.");
-    await adminBackend.savePrompt({ ...f, scene: f.kind === "picture" ? f.scene : undefined }, editId);
-    onSaved();
+    const saved = await adminBackend.savePrompt({ ...f, scene: f.kind === "picture" ? f.scene : undefined }, editId);
+    onSaved(saved.id);
   };
 
   return (
