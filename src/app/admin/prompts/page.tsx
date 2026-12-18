@@ -139,7 +139,11 @@ export default function PromptsPage() {
                           disabled={busyAudio === p.id}
                           onClick={async () => {
                             setBusyAudio(p.id);
-                            await adminBackend.generatePromptAudio(p.id);
+                            try {
+                              await adminBackend.generatePromptAudio(p.id);
+                            } catch (e) {
+                              alert(e instanceof Error ? e.message : "Could not make the audio.");
+                            }
                             setBusyAudio(null);
                             await reload();
                           }}

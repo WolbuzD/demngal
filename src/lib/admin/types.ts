@@ -77,7 +77,7 @@ export interface Submission {
   sendToStudio?: boolean;
   deleteAt?: string;
   /** Where to fetch the audio: a real recording on this phone (demo) or a generated demo sound. */
-  audioRef: { kind: "local"; key: string } | { kind: "synthetic"; seed: number };
+  audioRef: { kind: "local"; key: string } | { kind: "synthetic"; seed: number } | { kind: "remote"; path: string };
 }
 
 export interface AdminSettings {

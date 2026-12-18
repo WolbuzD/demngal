@@ -62,6 +62,11 @@ Other commands: `npm run build` (production build), `npm run lint`.
 3. Click **Deploy**. Vercel then builds every branch and pull request and posts a **Preview** link on the pull request in GitHub.
 4. Open that link on your phone (Safari on iPhone, Chrome on Android) and log in with code `123456`.
 
+## Real database (Supabase)
+
+Set `NEXT_PUBLIC_BACKEND=supabase` plus the Supabase keys to use the real
+database instead of the demo. One-time setup steps: [supabase/README.md](supabase/README.md).
+
 ## How the code is organised
 
 ```

@@ -1,0 +1,9 @@
+<!-- Paste into Supabase → Authentication → Emails → Templates, for BOTH
+     "Magic link" and "Confirm signup". Subject: "Ɗemngal: your code / votre code" -->
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#1d2b22">
+  <p style="font-size:18px;font-weight:bold;margin:0 0 16px">Ɗemngal Pular</p>
+  <p style="margin:0 0 8px">Votre code de connexion / Your sign-in code:</p>
+  <p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:8px 0 16px">{{ .Token }}</p>
+  <p style="margin:0 0 8px;font-size:14px">Entrez ce code dans l'application. Il expire bientôt.<br>Enter this code in the app. It expires soon.</p>
+  <p style="margin:16px 0 0;font-size:12px;color:#6b7a70">Vous n'avez rien demandé ? Ignorez cet e-mail.<br>Didn't ask for this? Ignore this email.</p>
+</div>
