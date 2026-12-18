@@ -16,7 +16,9 @@ makes a text verified.
 ## One-time setup (Thierno)
 
 1. **Supabase → SQL Editor**: run [`../supabase/002_ai_drafts.sql`](../supabase/002_ai_drafts.sql)
-   (adds `drafted_at` and `draft_error` to recordings).
+   (adds `drafted_at` and `draft_error` to recordings), then
+   [`../supabase/003_service_role_grants.sql`](../supabase/003_service_role_grants.sql)
+   (lets the server key read and write our tables; newer Supabase projects need it).
 2. **Modal → Secrets → Create new secret → Custom**, name it
    `demngal-supabase`, with two keys:
    - `SUPABASE_URL`: the Supabase project URL
