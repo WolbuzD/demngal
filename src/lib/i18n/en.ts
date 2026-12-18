@@ -257,7 +257,7 @@ const en = {
   // 15a Experts
   hello_experts: "Welcome, {nick}! Your main job here: listen to a recording and fix what the computer heard. When nothing is left to transcribe, I send a sentence or a short story to write in Pular. The admin checks all of this work. Thank you for your knowledge.",
   transcribeJob: "Transcribe this recording",
-  transcribeAsk: "Is this exactly what they said? If not, fix it in the box.",
+  transcribeAsk: "Listen. Is this exactly what was said? If not, fix it in the box.",
   promptWas: "They were asked: “{p}”",
   aiDraft: "AI draft, not verified",
   unsureHint: "Wavy underline = the computer is unsure",

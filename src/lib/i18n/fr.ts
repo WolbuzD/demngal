@@ -239,7 +239,7 @@ const fr: Dict = {
 
   hello_experts: "Bienvenue, {nick} ! Votre travail principal ici : écouter un enregistrement et corriger ce que l'ordinateur a entendu. Quand il n'y a plus rien à transcrire, je vous envoie une phrase ou une courte histoire à écrire en pular. L'admin vérifie tout ce travail. Merci pour votre savoir.",
   transcribeJob: "Transcrire cet enregistrement",
-  transcribeAsk: "Est-ce exactement ce qui a été dit ? Sinon, corrigez dans la case.",
+  transcribeAsk: "Écoutez. Est-ce exactement ce qui a été dit ? Sinon, corrigez dans la case.",
   promptWas: "La consigne était : « {p} »",
   aiDraft: "Brouillon IA, non vérifié",
   unsureHint: "Souligné en vague = l'ordinateur n'est pas sûr",
