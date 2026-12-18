@@ -50,6 +50,14 @@ Keys never go in chat, in GitHub or in documents: only in Vercel and Bitwarden.
 | `SUPABASE_SECRET_KEY` | `sb_secret_…`, mark **Sensitive** | all |
 | `NEXT_PUBLIC_BACKEND` | `supabase` | **Preview only** for now |
 | `NEXT_PUBLIC_LOGIN_METHODS` | `email` (WhatsApp comes later) | Preview only |
+| `GOOGLE_TTS_API_KEY` | Google Cloud key "demngal-tts" (Text-to-Speech only), mark **Sensitive** | all |
+| `GOOGLE_TTS_VOICE_FR` / `GOOGLE_TTS_VOICE_EN` | optional, e.g. `fr-FR-Chirp3-HD-Charon` (default `…-Chirp3-HD-Leda`) | all |
+| `GOOGLE_TTS_RATE` | optional speaking speed, default `0.9` | all |
+
+Prompt audio: Admin → Prompts → "Make audio" (one prompt) or "Make all missing
+audio". The server asks Google Text-to-Speech for fr.mp3 + en.mp3 and stores them
+in the `prompt-audio` bucket; the 🔊 button plays them (phone voice if missing).
+Prompts added with the form get their audio right away.
 
 Production keeps the demo until we launch. After changing variables, redeploy
 (Deployments → ⋯ → Redeploy) so the app picks them up.
