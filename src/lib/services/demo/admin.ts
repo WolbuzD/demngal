@@ -13,6 +13,9 @@ import type {
 import type { Profile, Recording } from "../../types";
 import { hash, ls, rng, sleep, words } from "../../util";
 import { getPrompts, setPrompts } from "./promptStore";
+import { changedShare, computeOverview, decisionPatch } from "../../admin/logic";
+
+export { changedShare };
 
 const DB = "admin_db";
 const AUTH = "admin_session";
@@ -36,20 +39,6 @@ function makeDraft(seed: string, n: number, model: string): Draft {
 
 function wordCount(kind: string, r: () => number) {
   return kind === "word" ? 1 + Math.floor(r() * 2) : kind === "sentence" || kind === "read" || kind === "studio" ? 4 + Math.floor(r() * 3) : 9 + Math.floor(r() * 6);
-}
-
-/** Word-level edit distance, as a share of the draft's words. */
-export function changedShare(draft: string, final: string): number {
-  const A = words(draft);
-  const B = words(final);
-  if (!A.length) return B.length ? 1 : 0;
-  let prev = Array.from({ length: B.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= A.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= B.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return Math.min(1, prev[B.length] / A.length);
 }
 
 function seed(): Db {
@@ -262,24 +251,7 @@ export const demoAdmin: AdminBackend = {
 
   async overview(): Promise<Overview> {
     const db = load();
-    const ok = db.subs.filter((s) => s.status === "approved" || s.status === "speech_only");
-    const asr = ok.filter((s) => s.chat === "main");
-    const read = asr.filter((s) => s.promptKind === "read");
-    const sum = (a: Submission[]) => a.reduce((t, s) => t + s.durationSec, 0);
-    const changed = ok.filter((s) => typeof s.changedShare === "number");
-    return {
-      hoursApproved: sum(asr) / 3600,
-      hoursPending: sum(db.subs.filter((s) => s.status === "pending")) / 3600,
-      speakers: db.speakers.length,
-      speakersWithApproved: new Set(asr.map((s) => s.speakerId)).size,
-      pairsVerified: ok.filter((s) => s.status === "approved" && s.meaningCheck === "yes").length,
-      ttsHours: sum(ok.filter((s) => s.chat === "studio")) / 3600,
-      readShare: sum(asr) ? sum(read) / sum(asr) : 0,
-      pending: db.subs.filter((s) => s.status === "pending").length,
-      expertChecked: db.subs.filter((s) => s.status === "pending" && s.expert).length,
-      aiChangedShare: changed.length ? changed.reduce((t, s) => t + (s.changedShare ?? 0), 0) / changed.length : null,
-      bin: db.subs.filter((s) => s.status === "bin").length,
-    };
+    return computeOverview(db.subs, db.speakers.length);
   },
 
   async listSubmissions() {
@@ -288,6 +260,7 @@ export const demoAdmin: AdminBackend = {
 
   async getSubmissionAudio(s) {
     if (s.audioRef.kind === "local") return getAudio(s.audioRef.key);
+    if (s.audioRef.kind === "remote") return null;
     return demoSound(s.audioRef.seed, Math.min(s.durationSec, 60)).blob;
   },
 
@@ -295,34 +268,7 @@ export const demoAdmin: AdminBackend = {
     const db = load();
     const s = db.subs.find((x) => x.id === id);
     if (!s) throw new Error("not_found");
-    if (d.action === "approve") {
-      const text = (d.transcript ?? "").trim();
-      if (!text) throw new Error("transcript_required");
-      const meaningNo = d.meaningCheck === "no";
-      s.status = meaningNo ? "speech_only" : "approved";
-      s.reason = meaningNo ? "mismatch" : undefined;
-      s.transcript = text;
-      s.meaningCheck = d.meaningCheck;
-      s.modelUsed = d.modelUsed || s.aiDraft.model;
-      s.changedShare = changedShare(s.modelUsed === s.secondDraft.model ? s.secondDraft.text : s.aiDraft.text, text);
-      s.verifiedBy = "admin";
-      s.sendToStudio = !!d.sendToStudio;
-      s.deleteAt = undefined;
-    } else {
-      const r = d.reason ?? "other";
-      s.reason = r;
-      if (r === "mismatch") {
-        // clear Pular, wrong answer: keep for speech only (needs a transcript)
-        s.status = "speech_only";
-        s.transcript = (d.transcript ?? "").trim() || undefined;
-        s.meaningCheck = "no";
-      } else if (r === "wrong_language") {
-        s.status = "archived";
-      } else {
-        s.status = "bin";
-        s.deleteAt = new Date(Date.now() + 7 * 864e5).toISOString();
-      }
-    }
+    Object.assign(s, decisionPatch(s, d));
     save(db);
     syncLocal(db);
     return s;
