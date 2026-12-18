@@ -42,3 +42,5 @@ next-env.d.ts
 
 # keep the example file
 !.env.example
+
+__pycache__/

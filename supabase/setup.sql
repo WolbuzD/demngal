@@ -111,7 +111,9 @@ create table if not exists public.recordings (
   model_used text,
   changed_share real,
   send_to_studio boolean not null default false,
-  delete_at timestamptz
+  delete_at timestamptz,
+  drafted_at timestamptz,   -- set by the AI draft server (asr/)
+  draft_error text
 );
 create index if not exists recordings_status_idx on public.recordings (status, created_at);
 create index if not exists recordings_speaker_idx on public.recordings (speaker_id);

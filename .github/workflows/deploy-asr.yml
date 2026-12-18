@@ -1,0 +1,29 @@
+# Deploys the AI draft server (asr/modal_app.py) to Modal.
+# Runs when asr/ changes on main, or by hand: Actions → "Deploy AI drafts" → Run workflow.
+# Needs two GitHub repository secrets: MODAL_TOKEN_ID and MODAL_TOKEN_SECRET.
+name: Deploy AI drafts
+
+on:
+  push:
+    branches: [main]
+    paths: ["asr/**", ".github/workflows/deploy-asr.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "modal==1.7.1"
+      - name: Deploy to Modal
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: modal deploy asr/modal_app.py
