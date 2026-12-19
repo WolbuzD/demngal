@@ -9,7 +9,14 @@ import { todayStr } from "./util";
 export function useRecordings() {
   const [server, setServer] = useState<Recording[]>([]);
   const outbox = useOutbox();
-  const reload = useCallback(async () => setServer(await backend.listRecordings()), []);
+  const [expertToday, setExpertToday] = useState(0);
+  const reload = useCallback(async () => {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const [recs, expert] = await Promise.all([backend.listRecordings(), backend.expertDoneSince(midnight).catch(() => 0)]);
+    setServer(recs);
+    setExpertToday(expert);
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load once, then on every finished upload
@@ -20,6 +27,7 @@ export function useRecordings() {
   const waiting = outbox.filter((o) => !server.some((s) => s.id === o.id));
   const all: Recording[] = [...server, ...waiting].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const today = todayStr();
-  const todayCount = all.filter((r) => todayStr(new Date(r.createdAt)) === today).length;
+  // recordings made today + Experts tasks (transcripts, translations) finished today
+  const todayCount = all.filter((r) => todayStr(new Date(r.createdAt)) === today).length + expertToday;
   return { all, server, outbox, todayCount, reload };
 }

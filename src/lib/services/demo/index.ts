@@ -198,6 +198,12 @@ export const demoBackend: Backend = {
     await sleep(300);
   },
 
+  async expertDoneSince(since) {
+    const s = currentUser();
+    const done = Object.values(ls.get<Record<string, { at?: string }>>("expert_results_" + s.userId, {}));
+    return done.filter((r) => r.at && Date.parse(r.at) >= since.getTime()).length;
+  },
+
   async sendDeleteCode() {
     await sleep(500);
   },

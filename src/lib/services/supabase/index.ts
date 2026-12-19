@@ -214,6 +214,11 @@ export const supabaseBackend: Backend = {
     return { type: "translate", id: t.id, size: t.kind === "story" ? "story" : "sentence", en: t.en, fr: t.fr };
   },
 
+  async expertDoneSince(since) {
+    const n = await sb().rpc("my_expert_done_since", { since: since.toISOString() });
+    return n.error ? 0 : Number(n.data ?? 0); // 0 until 004_studio_and_today.sql is run
+  },
+
   async getTaskAudio(taskId) {
     const path = taskAudio.get(taskId);
     return path ? signedUrl(path) : null;

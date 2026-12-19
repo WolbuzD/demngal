@@ -22,6 +22,8 @@ export interface AdminPrompt extends Prompt {
   uses: number;
   /** Prompt audio per language: missing / tts (Google Cloud TTS) / human recording. */
   audioState: { en: "missing" | "tts" | "human"; fr: "missing" | "tts" | "human" };
+  /** Studio line made from an approved recording (⭐ Send to Studio in Review). */
+  fromRecording?: string;
   /** Editing a prompt that already has recordings creates a new version (id-v2); the old one stays linked. */
   replacedBy?: string;
 }

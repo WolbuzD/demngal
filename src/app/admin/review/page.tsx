@@ -310,7 +310,14 @@ function Detail({
           {s.chat === "main" && (
             <label className="flex items-center gap-3">
               <Toggle on={studio} onChange={setStudio} label="Send to Studio" />
-              <span className="text-[14px]">⭐ Send to Studio (a voice talent will read this transcript)</span>
+              <span className="text-[14px]">
+                ⭐ Send to Studio
+                <span className="block text-[12.5px] text-muted">
+                  {decided && s.sendToStudio && (s.status === "approved" || s.status === "speech_only")
+                    ? "In the Studio chat now. Turn off and save to remove it."
+                    : "When you approve, this Pular text becomes a line in the Studio chat for voice talents to read."}
+                </span>
+              </span>
             </label>
           )}
 
