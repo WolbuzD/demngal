@@ -135,7 +135,7 @@ export default function ReviewPage() {
 
 function StatusBadge({ s }: { s: Submission }) {
   const map: Record<SubStatus, [Parameters<typeof Badge>[0]["tone"], string]> = {
-    pending: s.expert ? ["blue", "Expert checked"] : ["amber", "AI draft · not checked"],
+    pending: s.chat === "studio" ? ["amber", "Studio · not checked"] : s.expert ? ["blue", "Expert checked"] : ["amber", "AI draft · not checked"],
     approved: ["green", s.verifiedBy === "trusted_expert" ? "Approved · trusted Expert" : "Verified by admin"],
     speech_only: ["green", "Speech only"],
     bin: ["red", "Bin"],
@@ -262,22 +262,26 @@ function Detail({
               main={
                 verified
                   ? { text: s.transcript ?? "", unsure: [], model: verifiedNote }
-                  : s.expert
+                  : s.chat === "studio"
+                    ? { text: s.promptPular ?? "", unsure: [], model: "the Studio line (no AI draft for Studio)" }
+                    : s.expert
                     ? { text: s.expert.text, unsure: [], model: "Expert " + s.expert.nickname }
                     : s.aiDraft
               }
-              second={verified ? undefined : s.expert ? s.aiDraft : s.secondDraft}
+              second={verified || s.chat === "studio" ? undefined : s.expert ? s.aiDraft : s.secondDraft}
               footer={verified ? `${verifiedNote} · edit and press Save to change it` : undefined}
               onModel={setModel}
               label={
                 verified ? (
                   <Badge tone="green">{s.status === "speech_only" ? "Verified text · speech only" : "Verified text"}</Badge>
+                ) : s.chat === "studio" ? (
+                  <Badge tone="amber">Listen: did they read this exactly?</Badge>
                 ) : s.expert ? (
                   <Badge tone="blue">Expert {s.expert.nickname}&apos;s text · waiting for your OK</Badge>
                 ) : undefined
               }
             />
-            {(s.expert || verified) && (
+            {(s.expert || verified) && s.chat !== "studio" && (
               <button className="mt-1 text-[13px] font-semibold text-green underline" onClick={() => setShowAi((x) => !x)}>
                 {showAi ? "Hide" : "Show"} AI draft
               </button>

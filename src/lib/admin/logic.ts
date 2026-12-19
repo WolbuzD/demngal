@@ -24,7 +24,7 @@ export function computeOverview(subs: Submission[], speakerCount: number): Overv
   const asr = ok.filter((s) => s.chat === "main");
   const read = asr.filter((s) => s.promptKind === "read");
   const sum = (a: Submission[]) => a.reduce((t, s) => t + s.durationSec, 0);
-  const changed = ok.filter((s) => typeof s.changedShare === "number");
+  const changed = ok.filter((s) => typeof s.changedShare === "number" && s.chat !== "studio");
   return {
     hoursApproved: sum(asr) / 3600,
     hoursPending: sum(subs.filter((s) => s.status === "pending")) / 3600,
@@ -46,14 +46,15 @@ export function decisionPatch(s: Submission, d: ReviewDecision): Partial<Submiss
     const text = (d.transcript ?? "").trim();
     if (!text) throw new Error("transcript_required");
     const meaningNo = d.meaningCheck === "no";
-    const modelUsed = d.modelUsed || s.aiDraft.model;
+    const studio = s.chat === "studio"; // Studio lines have no AI draft: no model, no "words changed" score
+    const modelUsed = studio ? undefined : d.modelUsed || s.aiDraft.model;
     return {
       status: meaningNo ? "speech_only" : "approved",
       reason: meaningNo ? "mismatch" : undefined,
       transcript: text,
       meaningCheck: d.meaningCheck,
       modelUsed,
-      changedShare: changedShare(modelUsed === s.secondDraft.model ? s.secondDraft.text : s.aiDraft.text, text),
+      changedShare: studio ? undefined : changedShare(modelUsed === s.secondDraft.model ? s.secondDraft.text : s.aiDraft.text, text),
       verifiedBy: "admin",
       sendToStudio: !!d.sendToStudio,
       deleteAt: undefined,
