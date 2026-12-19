@@ -36,6 +36,7 @@ export interface PromptRow {
   audio_fr: string | null;
   audio_en_state: "missing" | "tts" | "human";
   audio_fr_state: "missing" | "tts" | "human";
+  from_recording?: string | null;
 }
 
 export interface DraftJson {
@@ -142,6 +143,7 @@ export const toAdminPrompt = (r: PromptRow, uses: number): AdminPrompt => ({
   uses,
   audioState: { en: r.audio_en_state, fr: r.audio_fr_state },
   replacedBy: r.replaced_by ?? undefined,
+  fromRecording: r.from_recording ?? undefined,
 });
 
 export function reviewOf(status: Submission["status"]): ReviewStatus {

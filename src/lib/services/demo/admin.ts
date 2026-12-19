@@ -13,7 +13,7 @@ import type {
 import type { Profile, Recording } from "../../types";
 import { hash, ls, rng, sleep, words } from "../../util";
 import { getPrompts, setPrompts } from "./promptStore";
-import { changedShare, computeOverview, decisionPatch } from "../../admin/logic";
+import { changedShare, computeOverview, decisionPatch, nextPromptId, studioStep } from "../../admin/logic";
 
 export { changedShare };
 
@@ -271,6 +271,31 @@ export const demoAdmin: AdminBackend = {
     Object.assign(s, decisionPatch(s, d));
     save(db);
     syncLocal(db);
+    // ⭐ Send to Studio: keep the recording's Studio line in step (same rules as the real app)
+    const list = getPrompts();
+    const line = list.find((p) => p.fromRecording === s.id);
+    const step = studioStep(s, line, !!line && db.subs.some((x) => x.promptId === line.id));
+    if (step.do === "create") {
+      const src = list.find((p) => p.id === s.promptId);
+      list.push({
+        id: nextPromptId(list, "studio"),
+        kind: "studio",
+        audience: "studio",
+        en: src?.en ?? "",
+        fr: src?.fr ?? "",
+        pular: step.pular,
+        topic: src?.topic ?? "everyday",
+        active: true,
+        uses: 0,
+        audioState: { en: "missing", fr: "missing" },
+        fromRecording: s.id,
+      });
+    } else if (step.do === "update") {
+      Object.assign(list.find((p) => p.id === step.id)!, { pular: step.pular, active: true });
+    } else if (step.do === "deactivate") {
+      list.find((p) => p.id === step.id)!.active = false;
+    }
+    setPrompts(step.do === "delete" ? list.filter((p) => p.id !== step.id) : list);
     return s;
   },
 

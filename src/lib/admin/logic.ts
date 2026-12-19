@@ -60,12 +60,44 @@ export function decisionPatch(s: Submission, d: ReviewDecision): Partial<Submiss
     };
   }
   const r = d.reason ?? "other";
+  // a rejected recording never goes to Studio
   if (r === "mismatch") {
     // clear Pular, wrong answer: keep for speech only (needs a transcript)
-    return { reason: r, status: "speech_only", transcript: (d.transcript ?? "").trim() || undefined, meaningCheck: "no" };
+    return { reason: r, status: "speech_only", transcript: (d.transcript ?? "").trim() || undefined, meaningCheck: "no", sendToStudio: false };
   }
-  if (r === "wrong_language") return { reason: r, status: "archived" };
-  return { reason: r, status: "bin", deleteAt: new Date(Date.now() + 7 * 864e5).toISOString() };
+  if (r === "wrong_language") return { reason: r, status: "archived", sendToStudio: false };
+  return { reason: r, status: "bin", deleteAt: new Date(Date.now() + 7 * 864e5).toISOString(), sendToStudio: false };
+}
+
+/** Should this recording have a Studio line? Starred, approved (or speech only) and with checked Pular text. */
+export function wantsStudio(s: Pick<Submission, "sendToStudio" | "status" | "transcript" | "chat">): boolean {
+  return !!s.sendToStudio && s.chat !== "studio" && (s.status === "approved" || s.status === "speech_only") && !!s.transcript?.trim();
+}
+
+/**
+ * What to do with the Studio line of a recording after a review decision.
+ *  - starred + approved, no line yet → create one (Pular = the approved transcript)
+ *  - line exists, not read yet → update its Pular text / switch it back on
+ *  - un-starred or rejected → delete the line if nobody read it yet, else switch it off
+ */
+export type StudioStep =
+  | { do: "create"; pular: string }
+  | { do: "update"; id: string; pular: string }
+  | { do: "delete"; id: string }
+  | { do: "deactivate"; id: string }
+  | { do: "nothing" };
+
+export function studioStep(
+  s: Pick<Submission, "sendToStudio" | "status" | "transcript" | "chat">,
+  line: Pick<AdminPrompt, "id" | "pular" | "active"> | undefined,
+  lineUsed: boolean,
+): StudioStep {
+  const want = wantsStudio(s);
+  const pular = (s.transcript ?? "").trim();
+  if (want && !line) return { do: "create", pular };
+  if (want && line) return lineUsed || (line.pular === pular && line.active) ? { do: "nothing" } : { do: "update", id: line.id, pular };
+  if (!want && line) return lineUsed ? (line.active ? { do: "deactivate", id: line.id } : { do: "nothing" }) : { do: "delete", id: line.id };
+  return { do: "nothing" };
 }
 
 export const BIN_DAYS = 7;

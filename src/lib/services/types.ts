@@ -41,6 +41,8 @@ export interface Backend {
     taskId: string,
     result: { text: string; model?: string; cantTell?: boolean; meaningCheck?: MeaningCheck },
   ): Promise<void>;
+  /** Experts tasks I finished since this time (for the Today counter). */
+  expertDoneSince(since: Date): Promise<number>;
 
   // --- account deletion (13) ---
   sendDeleteCode(): Promise<void>;

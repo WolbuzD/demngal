@@ -339,6 +339,9 @@ drop policy if exists prompts_admin_insert on public.prompts;
 create policy prompts_admin_insert on public.prompts for insert to authenticated with check (public.is_admin());
 drop policy if exists prompts_admin_update on public.prompts;
 create policy prompts_admin_update on public.prompts for update to authenticated using (public.is_admin()) with check (public.is_admin());
+grant delete on public.prompts to authenticated;
+drop policy if exists prompts_admin_delete on public.prompts;
+create policy prompts_admin_delete on public.prompts for delete to authenticated using (public.is_admin());
 
 -- prompt_done: my own list.
 grant select, insert, update on public.prompt_done to authenticated;

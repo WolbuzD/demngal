@@ -6,7 +6,7 @@
 import { config } from "../../config";
 import { must, supabase } from "../../supabase/client";
 import type { AdminBackend, AdminPrompt, AdminSettings, Submission } from "../../admin/types";
-import { cleanPrompt, computeOverview, decisionPatch, nextPromptId, nextVersionId } from "../../admin/logic";
+import { cleanPrompt, computeOverview, decisionPatch, nextPromptId, nextVersionId, studioStep } from "../../admin/logic";
 import { toAdminPrompt, toSpeaker, toSubmission, type PromptRow, type RecordingRow, type SpeakerRow } from "./rows";
 
 const sb = () => supabase();
@@ -77,6 +77,42 @@ async function promptRows(): Promise<PromptRow[]> {
   return must(await sb().from("prompts").select("*").order("id")) as PromptRow[];
 }
 
+/** ⭐ Send to Studio: keep the recording's Studio line in step with the review decision. */
+async function syncStudioLine(sub: Submission) {
+  const line = (must(await sb().from("prompts").select("*").eq("from_recording", sub.id)) as PromptRow[])[0];
+  const used = line ? (must(await sb().from("recordings").select("id").eq("prompt_id", line.id).limit(1)) as unknown[]).length > 0 : false;
+  const step = studioStep(sub, line && { id: line.id, pular: line.pular ?? undefined, active: line.active }, used);
+  if (step.do === "create") {
+    // FR/EN = the prompt the speaker answered (kept for the dataset); the Studio reader sees the Pular.
+    const rec = must(await sb().from("recordings").select("prompt_id, prompt_en, prompt_fr").eq("id", sub.id).single()) as {
+      prompt_id: string;
+      prompt_en: string;
+      prompt_fr: string;
+    };
+    const src = (must(await sb().from("prompts").select("topic").eq("id", rec.prompt_id)) as { topic: string }[])[0];
+    const id = nextPromptId(await promptRows(), "studio");
+    must(
+      await sb().from("prompts").insert({
+        id,
+        kind: "studio",
+        audience: "studio",
+        en: rec.prompt_en,
+        fr: rec.prompt_fr,
+        pular: step.pular,
+        topic: src?.topic ?? "everyday",
+        active: true,
+        from_recording: sub.id,
+      }),
+    );
+  } else if (step.do === "update") {
+    must(await sb().from("prompts").update({ pular: step.pular, active: true }).eq("id", step.id));
+  } else if (step.do === "delete") {
+    must(await sb().from("prompts").delete().eq("id", step.id));
+  } else if (step.do === "deactivate") {
+    must(await sb().from("prompts").update({ active: false }).eq("id", step.id));
+  }
+}
+
 export const supabaseAdmin: AdminBackend = {
   async signIn(email, password) {
     const { error } = await sb().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
@@ -107,7 +143,9 @@ export const supabaseAdmin: AdminBackend = {
   async decide(id, d) {
     const cur = await getOne(id);
     must(await sb().from("recordings").update(toColumns(decisionPatch(cur, d))).eq("id", id));
-    return getOne(id);
+    const after = await getOne(id);
+    await syncStudioLine(after);
+    return after;
   },
 
   async undoBin(id) {
