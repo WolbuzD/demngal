@@ -82,6 +82,38 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
     void loadNext("mix", 700);
   }, [profile, bot, loadNext, lang, t, studio, nonReader]);
 
+  // New lines can arrive while this chat sits on "nothing left" (e.g. the admin just sent a line to Studio).
+  // Check again quietly when the chat is opened again and when the person comes back to the app.
+  const openRef = useRef(false);
+  const filterRef = useRef(filter);
+  const shownBefore = useRef(false);
+  useEffect(() => {
+    openRef.current = !!open || typing || !!draft;
+    filterRef.current = filter;
+  }, [open, typing, draft, filter]);
+  useEffect(() => {
+    if (!profile) return;
+    let busy = false;
+    const check = async () => {
+      if (!started.current || openRef.current || busy || document.visibilityState !== "visible") return;
+      busy = true;
+      const skipIds = msgsRef.current.filter((m) => m.k === "prompt").map((m) => (m as { prompt: Prompt }).prompt.id);
+      const p = await backend.nextPrompt(chat, filterRef.current, profile, skipIds).catch(() => null);
+      busy = false;
+      if (p && !openRef.current) push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() });
+    };
+    // the first load is done by the greeting above; later runs = the chat is shown again
+    if (shownBefore.current) void check();
+    shownBefore.current = true;
+    const onVisible = () => void check();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [chat, profile, push]);
+
   // keep the newest message in view
   useEffect(() => {
     const el = listRef.current;
