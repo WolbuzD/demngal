@@ -135,6 +135,7 @@ const fr: Dict = {
   ask_read: "Lisez cette phrase pular à voix haute, exactement comme elle est écrite",
   ask_studio: "Lisez cette phrase dans un endroit calme, clairement et tranquillement",
   hello_main: "Bonjour {nick} ! Je vous envoie quelque chose en {lang}. Répondez par un message vocal en pular. Il n'y a pas de mauvaise réponse : parlez naturellement.",
+  hello_read: "Ici vous lisez le pular, {nick} : je vous envoie une phrase écrite en pular. Lisez-la à voix haute exactement comme elle est écrite, dans un endroit calme 🙏",
   hello_none: "Bonjour {nick} ! Touchez 🔊 pour entendre chaque question, puis répondez par un message vocal en pular.",
   langNameEn: "anglais",
   langNameFr: "français",

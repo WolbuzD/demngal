@@ -145,6 +145,7 @@ const en = {
   ask_read: "Read this Pular sentence aloud, exactly as written",
   ask_studio: "Read this line in a quiet place, clearly and calmly",
   hello_main: "Hi {nick}! I send you something in {lang}. Reply with a voice note in Pular. There is no wrong answer: speak naturally.",
+  hello_read: "Here you read Pular, {nick}: I send you a sentence written in Pular. Read it aloud exactly as written, in a quiet place 🙏",
   hello_none: "Hi {nick}! Tap 🔊 to hear each question, then answer with a voice note in Pular.",
   langNameEn: "English",
   langNameFr: "French",

@@ -78,7 +78,12 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
       setTyping(false);
       loading.current = false;
       if (p) pushPrompt(p);
-      else bot(t(chat === "studio" ? "noMoreStudio" : "noMore"));
+      else {
+        // "all done" once: not again while it is still the last message (nothing new arrived since)
+        const done = t(chat === "studio" ? "noMoreStudio" : "noMore");
+        const last = msgsRef.current[msgsRef.current.length - 1];
+        if (!(last?.k === "bot" && last.text === done)) bot(done);
+      }
     },
     [chat, profile, pushPrompt, bot, t],
   );
@@ -200,7 +205,12 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
     setFilter(f);
     setDraft(null);
     // replace the open prompt with one of the new type
-    setMsgs((ms) => ms.filter((m) => !(m.k === "prompt" && m.state === "open")));
+    const left = msgsRef.current.filter((m) => !(m.k === "prompt" && m.state === "open"));
+    // Read works differently (read Pular text aloud): explain it the first time it is opened this visit
+    const readHello = t("hello_read", { nick: profile?.nickname ?? "" });
+    if (f === "read" && !left.some((m) => m.k === "bot" && m.text === readHello)) left.push({ id: uid(), k: "bot", text: readHello, time: clock() });
+    msgsRef.current = left;
+    setMsgs(left);
     void loadNext(f, 200);
   };
 
