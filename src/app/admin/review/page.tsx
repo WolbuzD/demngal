@@ -164,7 +164,8 @@ function Detail({
 }) {
   const wordish = s.promptKind === "word" || s.promptKind === "sentence";
   const start = s.transcript ?? s.expert?.text ?? s.promptPular ?? s.aiDraft.text;
-  const [text, setText] = useState(start);
+  const [typed, setText] = useState(start);
+  const text = typed;
   const [model, setModel] = useState(s.modelUsed ?? s.aiDraft.model);
   const [meaning, setMeaning] = useState<MeaningCheck | undefined>(s.meaningCheck ?? s.expert?.meaningCheck);
   const [otherLang, setOtherLang] = useState(false);
@@ -182,6 +183,8 @@ function Detail({
 
   const approve = async () => {
     setErr("");
+    // Studio: nothing to type, the transcript is the line they were asked to read
+    const text = s.chat === "studio" ? (s.promptPular ?? "") : typed;
     if (!text.trim()) return setErr("Write the Pular transcript before approving.");
     if (wordish && !meaning) return setErr("Answer the meaning check first.");
     setBusy(true);
@@ -252,6 +255,9 @@ function Detail({
         </div>
       ) : (
         <>
+          {s.chat === "studio" ? (
+            <p className="text-[13.5px] text-muted">Listen and check they read the line above exactly. Approve saves this line as the text of the recording.</p>
+          ) : (
           <div>
             <TranscriptBox
               value={text}
@@ -262,32 +268,29 @@ function Detail({
               main={
                 verified
                   ? { text: s.transcript ?? "", unsure: [], model: verifiedNote }
-                  : s.chat === "studio"
-                    ? { text: s.promptPular ?? "", unsure: [], model: "the Studio line (no AI draft for Studio)" }
-                    : s.expert
+                  : s.expert
                     ? { text: s.expert.text, unsure: [], model: "Expert " + s.expert.nickname }
                     : s.aiDraft
               }
-              second={verified || s.chat === "studio" ? undefined : s.expert ? s.aiDraft : s.secondDraft}
+              second={verified ? undefined : s.expert ? s.aiDraft : s.secondDraft}
               footer={verified ? `${verifiedNote} · edit and press Save to change it` : undefined}
               onModel={setModel}
               label={
                 verified ? (
                   <Badge tone="green">{s.status === "speech_only" ? "Verified text · speech only" : "Verified text"}</Badge>
-                ) : s.chat === "studio" ? (
-                  <Badge tone="amber">Listen: did they read this exactly?</Badge>
                 ) : s.expert ? (
                   <Badge tone="blue">Expert {s.expert.nickname}&apos;s text · waiting for your OK</Badge>
                 ) : undefined
               }
             />
-            {(s.expert || verified) && s.chat !== "studio" && (
+            {(s.expert || verified) && (
               <button className="mt-1 text-[13px] font-semibold text-green underline" onClick={() => setShowAi((x) => !x)}>
                 {showAi ? "Hide" : "Show"} AI draft
               </button>
             )}
             {showAi && <p className="mt-1 rounded-lg bg-[#faf8f2] px-3 py-2 text-[14px] text-muted">{s.aiDraft.text}</p>}
           </div>
+          )}
 
           {wordish && (
             <div>
