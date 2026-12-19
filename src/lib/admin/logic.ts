@@ -2,7 +2,7 @@
  * Review rules shared by the demo and the Supabase admin, so both behave
  * the same way.
  */
-import type { AdminPrompt, Overview, ReviewDecision, Submission } from "./types";
+import type { AdminPrompt, Overview, RejectReason, ReviewDecision, Submission } from "./types";
 import { words } from "../util";
 
 /** Word-level edit distance, as a share of the draft's words. */
@@ -24,7 +24,7 @@ export function computeOverview(subs: Submission[], speakerCount: number): Overv
   const asr = ok.filter((s) => s.chat === "main");
   const read = asr.filter((s) => s.promptKind === "read");
   const sum = (a: Submission[]) => a.reduce((t, s) => t + s.durationSec, 0);
-  const changed = ok.filter((s) => typeof s.changedShare === "number");
+  const changed = ok.filter((s) => typeof s.changedShare === "number" && s.chat !== "studio");
   return {
     hoursApproved: sum(asr) / 3600,
     hoursPending: sum(subs.filter((s) => s.status === "pending")) / 3600,
@@ -46,20 +46,23 @@ export function decisionPatch(s: Submission, d: ReviewDecision): Partial<Submiss
     const text = (d.transcript ?? "").trim();
     if (!text) throw new Error("transcript_required");
     const meaningNo = d.meaningCheck === "no";
-    const modelUsed = d.modelUsed || s.aiDraft.model;
+    const studio = s.chat === "studio"; // Studio lines have no AI draft: no model, no "words changed" score
+    const modelUsed = studio ? undefined : d.modelUsed || s.aiDraft.model;
     return {
       status: meaningNo ? "speech_only" : "approved",
       reason: meaningNo ? "mismatch" : undefined,
       transcript: text,
       meaningCheck: d.meaningCheck,
       modelUsed,
-      changedShare: changedShare(modelUsed === s.secondDraft.model ? s.secondDraft.text : s.aiDraft.text, text),
+      changedShare: studio ? undefined : changedShare(modelUsed === s.secondDraft.model ? s.secondDraft.text : s.aiDraft.text, text),
       verifiedBy: "admin",
       sendToStudio: !!d.sendToStudio,
       deleteAt: undefined,
     };
   }
   const r = d.reason ?? "other";
+  // a rejected Studio recording is never kept: bin (deleted after 7 days)
+  if (s.chat === "studio") return { reason: r, status: "bin", deleteAt: new Date(Date.now() + 7 * 864e5).toISOString(), sendToStudio: false };
   // a rejected recording never goes to Studio
   if (r === "mismatch") {
     // clear Pular, wrong answer: keep for speech only (needs a transcript)
@@ -68,6 +71,9 @@ export function decisionPatch(s: Submission, d: ReviewDecision): Partial<Submiss
   if (r === "wrong_language") return { reason: r, status: "archived", sendToStudio: false };
   return { reason: r, status: "bin", deleteAt: new Date(Date.now() + 7 * 864e5).toISOString(), sendToStudio: false };
 }
+
+/** Studio reject reasons: which ones send the line back to the same speaker. */
+export const STUDIO_AGAIN: Partial<Record<RejectReason, boolean>> = { noise: true, misread: true, wrong_language: false };
 
 /** Should this recording have a Studio line? Starred, approved (or speech only) and with checked Pular text. */
 export function wantsStudio(s: Pick<Submission, "sendToStudio" | "status" | "transcript" | "chat">): boolean {

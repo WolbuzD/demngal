@@ -34,6 +34,13 @@ interface Draft {
 
 const FILTERS: PromptFilter[] = ["mix", "word", "sentence", "picture", "story", "read"];
 
+/**
+ * Prompts shown this visit that the next lookup must skip. Answered ones are left out: they are saved as
+ * done on the server before the next lookup, and leaving them out lets a Studio line sent back by the admin return.
+ */
+const notAnsweredIds = (msgs: Msg[]) =>
+  msgs.filter((m): m is Extract<Msg, { k: "prompt" }> => m.k === "prompt" && m.state !== "answered").map((m) => m.prompt.id);
+
 export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
   const { t, lang, profile } = useApp();
   const outbox = useOutbox();
@@ -57,18 +64,28 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
 
   const push = useCallback((m: Msg | Msg[]) => setMsgs((ms) => [...ms, ...(Array.isArray(m) ? m : [m])]), []);
   const bot = useCallback((text: string) => push({ id: uid(), k: "bot", text, time: clock() }), [push]);
+  /** Show a prompt. A Studio line sent back by the admin carries its note inside the card (p.again). */
+  const pushPrompt = useCallback((p: Prompt) => push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() }), [push]);
 
+  // one lookup at a time, so a returned line can't arrive twice or after "all done"
+  const loading = useRef(false);
   const loadNext = useCallback(
     async (f: PromptFilter, delay = 500) => {
       if (!profile) return;
+      loading.current = true;
       setTyping(true);
-      const skipIds = msgsRef.current.filter((m) => m.k === "prompt").map((m) => (m as { prompt: Prompt }).prompt.id);
-      const [p] = await Promise.all([backend.nextPrompt(chat, f, profile, skipIds), new Promise((r) => setTimeout(r, delay))]);
+      const [p] = await Promise.all([backend.nextPrompt(chat, f, profile, notAnsweredIds(msgsRef.current)), new Promise((r) => setTimeout(r, delay))]);
       setTyping(false);
-      if (p) push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() });
-      else bot(t("noMore"));
+      loading.current = false;
+      if (p) pushPrompt(p);
+      else {
+        // "all done" once: not again while it is still the last message (nothing new arrived since)
+        const done = t(chat === "studio" ? "noMoreStudio" : "noMore");
+        const last = msgsRef.current[msgsRef.current.length - 1];
+        if (!(last?.k === "bot" && last.text === done)) bot(done);
+      }
     },
-    [chat, profile, push, bot, t],
+    [chat, profile, pushPrompt, bot, t],
   );
 
   // greeting + first prompt
@@ -93,14 +110,12 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
   }, [open, typing, draft, filter]);
   useEffect(() => {
     if (!profile) return;
-    let busy = false;
     const check = async () => {
-      if (!started.current || openRef.current || busy || document.visibilityState !== "visible") return;
-      busy = true;
-      const skipIds = msgsRef.current.filter((m) => m.k === "prompt").map((m) => (m as { prompt: Prompt }).prompt.id);
-      const p = await backend.nextPrompt(chat, filterRef.current, profile, skipIds).catch(() => null);
-      busy = false;
-      if (p && !openRef.current) push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() });
+      if (!started.current || openRef.current || loading.current || document.visibilityState !== "visible") return;
+      loading.current = true;
+      const p = await backend.nextPrompt(chat, filterRef.current, profile, notAnsweredIds(msgsRef.current)).catch(() => null);
+      loading.current = false;
+      if (p && !openRef.current) pushPrompt(p);
     };
     // the first load is done by the greeting above; later runs = the chat is shown again
     if (shownBefore.current) void check();
@@ -112,7 +127,7 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [chat, profile, push]);
+  }, [chat, profile, pushPrompt]);
 
   // keep the newest message in view
   useEffect(() => {
@@ -190,7 +205,12 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
     setFilter(f);
     setDraft(null);
     // replace the open prompt with one of the new type
-    setMsgs((ms) => ms.filter((m) => !(m.k === "prompt" && m.state === "open")));
+    const left = msgsRef.current.filter((m) => !(m.k === "prompt" && m.state === "open"));
+    // Read works differently (read Pular text aloud): explain it the first time it is opened this visit
+    const readHello = t("hello_read", { nick: profile?.nickname ?? "" });
+    if (f === "read" && !left.some((m) => m.k === "bot" && m.text === readHello)) left.push({ id: uid(), k: "bot", text: readHello, time: clock() });
+    msgsRef.current = left;
+    setMsgs(left);
     void loadNext(f, 200);
   };
 
@@ -252,6 +272,11 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
             const hideText = nonReader && !p.pular && !showText[m.id];
             return (
               <div key={m.id} className={`bubble-in pop max-w-[92%] rounded-2xl p-3 shadow-sm ${isOpen ? "" : "opacity-70"}`}>
+                {p.again && (
+                  <p className="mb-2 rounded-lg border-l-4 border-amber bg-amber/10 px-2 py-1.5 text-[13px] leading-snug" data-again={p.again}>
+                    {t(p.again === "noise" ? "again_noise" : p.again === "misread" ? "again_misread" : "again_other")}
+                  </p>
+                )}
                 <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-green">
                   {kindLabel(p)} · {ask(p)}
                 </p>

@@ -8,7 +8,7 @@
  */
 import { config } from "../../config";
 import { must, supabase } from "../../supabase/client";
-import type { ChatId, ExpertTask, LoginMethod, Profile, Prompt, Session } from "../../types";
+import type { ChatId, ExpertTask, LoginMethod, Profile, Prompt, Session, StudioAgainReason } from "../../types";
 import type { Backend, PromptFilter } from "../types";
 import { profilePatch, toProfile, toPrompt, toRecording, type DraftJson, type PromptRow, type RecordingRow, type SpeakerRow } from "./rows";
 
@@ -58,6 +58,8 @@ async function signedUrl(path: string): Promise<string | null> {
 }
 
 const extOf = (mime: string) => (mime.includes("mp4") || mime.includes("aac") || mime.includes("m4a") ? "m4a" : mime.includes("ogg") ? "ogg" : mime.includes("wav") ? "wav" : "webm");
+
+const againReason = (r: string | null | undefined): StudioAgainReason => (r === "noise" || r === "misread" ? r : "other");
 
 export const supabaseBackend: Backend = {
   async sendCode(method, contact, captchaToken) {
@@ -115,7 +117,17 @@ export const supabaseBackend: Backend = {
       await sb().from("prompts").select("*").eq("active", true).is("replaced_by", null).eq("audience", audience).order("id"),
     ) as PromptRow[];
     const pool = rows.map(toPrompt).filter((p) => !done.has(p.id));
-    if (chat === "studio") return pool[0] ?? null;
+    if (chat === "studio") {
+      // lines the admin sent back ("record it again") come first, with a friendly note
+      const sp = await mySpeaker();
+      const rejected = must(
+        await sb().from("recordings").select("prompt_id, reason").eq("speaker_id", sp.speaker_id).eq("chat", "studio").in("status", ["bin", "archived"]).order("created_at"),
+      ) as { prompt_id: string; reason: string | null }[];
+      const why = new Map(rejected.map((r) => [r.prompt_id, r.reason]));
+      const back = pool.find((p) => why.has(p.id));
+      if (back) return { ...back, again: againReason(why.get(back.id)) };
+      return pool[0] ?? null;
+    }
     const kinds = kindsFor(filter, profile);
     const n = done.size;
     for (let i = 0; i < kinds.length; i++) {

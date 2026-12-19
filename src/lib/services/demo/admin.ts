@@ -13,6 +13,7 @@ import type {
 import type { Profile, Recording } from "../../types";
 import { hash, ls, rng, sleep, words } from "../../util";
 import { getPrompts, setPrompts } from "./promptStore";
+import { againKey } from "./index";
 import { changedShare, computeOverview, decisionPatch, nextPromptId, studioStep } from "../../admin/logic";
 
 export { changedShare };
@@ -271,6 +272,16 @@ export const demoAdmin: AdminBackend = {
     Object.assign(s, decisionPatch(s, d));
     save(db);
     syncLocal(db);
+    // Studio "record it again": put the line back into that person's Studio queue (demo: same phone)
+    if (s.chat === "studio" && d.action === "reject" && d.again) {
+      const r = d.reason === "noise" || d.reason === "misread" ? d.reason : "other";
+      for (const k of Object.keys(localStorage).filter((x) => x.startsWith("dm_profile_"))) {
+        const u = k.slice("dm_profile_".length);
+        if (ls.get<Profile | null>("profile_" + u, null)?.speakerId !== s.speakerId) continue;
+        ls.set("done_studio_" + u, ls.get<string[]>("done_studio_" + u, []).filter((id) => id !== s.promptId));
+        ls.set(againKey(u), { ...ls.get<Record<string, string>>(againKey(u), {}), [s.promptId]: r });
+      }
+    }
     // ⭐ Send to Studio: keep the recording's Studio line in step (same rules as the real app)
     const list = getPrompts();
     const line = list.find((p) => p.fromRecording === s.id);

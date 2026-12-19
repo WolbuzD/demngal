@@ -13,7 +13,8 @@ Keys never go in chat, in GitHub or in documents: only in Vercel and Bitwarden.
    French/English prompts (no Pular text: read-aloud and Studio lines are
    added later by you, with checked Pular).
 4. Then run the update files in order, each in a new query:
-   `002_ai_drafts.sql`, `003_service_role_grants.sql`, `004_studio_and_today.sql`.
+   `002_ai_drafts.sql`, `003_service_role_grants.sql`, `004_studio_and_today.sql`,
+   `005_studio_record_again.sql`.
 
 ## 2. Email login with a 6-digit code
 
