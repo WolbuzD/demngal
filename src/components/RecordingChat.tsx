@@ -64,14 +64,8 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
 
   const push = useCallback((m: Msg | Msg[]) => setMsgs((ms) => [...ms, ...(Array.isArray(m) ? m : [m])]), []);
   const bot = useCallback((text: string) => push({ id: uid(), k: "bot", text, time: clock() }), [push]);
-  /** Show a prompt; a Studio line sent back by the admin gets a short friendly note first. */
-  const pushPrompt = useCallback(
-    (p: Prompt) => {
-      const note: Msg[] = p.again ? [{ id: uid(), k: "bot", text: t(p.again === "noise" ? "again_noise" : p.again === "misread" ? "again_misread" : "again_other"), time: clock() }] : [];
-      push([...note, { id: uid(), k: "prompt", prompt: p, state: "open", time: clock() }]);
-    },
-    [push, t],
-  );
+  /** Show a prompt. A Studio line sent back by the admin carries its note inside the card (p.again). */
+  const pushPrompt = useCallback((p: Prompt) => push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() }), [push]);
 
   // one lookup at a time, so a returned line can't arrive twice or after "all done"
   const loading = useRef(false);
@@ -268,6 +262,11 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
             const hideText = nonReader && !p.pular && !showText[m.id];
             return (
               <div key={m.id} className={`bubble-in pop max-w-[92%] rounded-2xl p-3 shadow-sm ${isOpen ? "" : "opacity-70"}`}>
+                {p.again && (
+                  <p className="mb-2 rounded-lg border-l-4 border-amber bg-amber/10 px-2 py-1.5 text-[13px] leading-snug" data-again={p.again}>
+                    {t(p.again === "noise" ? "again_noise" : p.again === "misread" ? "again_misread" : "again_other")}
+                  </p>
+                )}
                 <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-green">
                   {kindLabel(p)} · {ask(p)}
                 </p>
