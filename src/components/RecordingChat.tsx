@@ -34,6 +34,13 @@ interface Draft {
 
 const FILTERS: PromptFilter[] = ["mix", "word", "sentence", "picture", "story", "read"];
 
+/**
+ * Prompts shown this visit that the next lookup must skip. Answered ones are left out: they are saved as
+ * done on the server before the next lookup, and leaving them out lets a Studio line sent back by the admin return.
+ */
+const notAnsweredIds = (msgs: Msg[]) =>
+  msgs.filter((m): m is Extract<Msg, { k: "prompt" }> => m.k === "prompt" && m.state !== "answered").map((m) => m.prompt.id);
+
 export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
   const { t, lang, profile } = useApp();
   const outbox = useOutbox();
@@ -66,15 +73,18 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
     [push, t],
   );
 
+  // one lookup at a time, so a returned line can't arrive twice or after "all done"
+  const loading = useRef(false);
   const loadNext = useCallback(
     async (f: PromptFilter, delay = 500) => {
       if (!profile) return;
+      loading.current = true;
       setTyping(true);
-      const skipIds = msgsRef.current.filter((m) => m.k === "prompt").map((m) => (m as { prompt: Prompt }).prompt.id);
-      const [p] = await Promise.all([backend.nextPrompt(chat, f, profile, skipIds), new Promise((r) => setTimeout(r, delay))]);
+      const [p] = await Promise.all([backend.nextPrompt(chat, f, profile, notAnsweredIds(msgsRef.current)), new Promise((r) => setTimeout(r, delay))]);
       setTyping(false);
+      loading.current = false;
       if (p) pushPrompt(p);
-      else bot(t("noMore"));
+      else bot(t(chat === "studio" ? "noMoreStudio" : "noMore"));
     },
     [chat, profile, pushPrompt, bot, t],
   );
@@ -101,16 +111,11 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
   }, [open, typing, draft, filter]);
   useEffect(() => {
     if (!profile) return;
-    let busy = false;
     const check = async () => {
-      if (!started.current || openRef.current || busy || document.visibilityState !== "visible") return;
-      busy = true;
-      // answered lines are already "done" on the server; leaving them out lets a line the admin sent back return
-      const skipIds = msgsRef.current
-        .filter((m): m is Extract<Msg, { k: "prompt" }> => m.k === "prompt" && m.state !== "answered")
-        .map((m) => m.prompt.id);
-      const p = await backend.nextPrompt(chat, filterRef.current, profile, skipIds).catch(() => null);
-      busy = false;
+      if (!started.current || openRef.current || loading.current || document.visibilityState !== "visible") return;
+      loading.current = true;
+      const p = await backend.nextPrompt(chat, filterRef.current, profile, notAnsweredIds(msgsRef.current)).catch(() => null);
+      loading.current = false;
       if (p && !openRef.current) pushPrompt(p);
     };
     // the first load is done by the greeting above; later runs = the chat is shown again
