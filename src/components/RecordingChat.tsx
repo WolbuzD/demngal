@@ -57,6 +57,14 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
 
   const push = useCallback((m: Msg | Msg[]) => setMsgs((ms) => [...ms, ...(Array.isArray(m) ? m : [m])]), []);
   const bot = useCallback((text: string) => push({ id: uid(), k: "bot", text, time: clock() }), [push]);
+  /** Show a prompt; a Studio line sent back by the admin gets a short friendly note first. */
+  const pushPrompt = useCallback(
+    (p: Prompt) => {
+      const note: Msg[] = p.again ? [{ id: uid(), k: "bot", text: t(p.again === "noise" ? "again_noise" : p.again === "misread" ? "again_misread" : "again_other"), time: clock() }] : [];
+      push([...note, { id: uid(), k: "prompt", prompt: p, state: "open", time: clock() }]);
+    },
+    [push, t],
+  );
 
   const loadNext = useCallback(
     async (f: PromptFilter, delay = 500) => {
@@ -65,10 +73,10 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
       const skipIds = msgsRef.current.filter((m) => m.k === "prompt").map((m) => (m as { prompt: Prompt }).prompt.id);
       const [p] = await Promise.all([backend.nextPrompt(chat, f, profile, skipIds), new Promise((r) => setTimeout(r, delay))]);
       setTyping(false);
-      if (p) push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() });
+      if (p) pushPrompt(p);
       else bot(t("noMore"));
     },
-    [chat, profile, push, bot, t],
+    [chat, profile, pushPrompt, bot, t],
   );
 
   // greeting + first prompt
@@ -97,10 +105,13 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
     const check = async () => {
       if (!started.current || openRef.current || busy || document.visibilityState !== "visible") return;
       busy = true;
-      const skipIds = msgsRef.current.filter((m) => m.k === "prompt").map((m) => (m as { prompt: Prompt }).prompt.id);
+      // answered lines are already "done" on the server; leaving them out lets a line the admin sent back return
+      const skipIds = msgsRef.current
+        .filter((m): m is Extract<Msg, { k: "prompt" }> => m.k === "prompt" && m.state !== "answered")
+        .map((m) => m.prompt.id);
       const p = await backend.nextPrompt(chat, filterRef.current, profile, skipIds).catch(() => null);
       busy = false;
-      if (p && !openRef.current) push({ id: uid(), k: "prompt", prompt: p, state: "open", time: clock() });
+      if (p && !openRef.current) pushPrompt(p);
     };
     // the first load is done by the greeting above; later runs = the chat is shown again
     if (shownBefore.current) void check();
@@ -112,7 +123,7 @@ export function RecordingChat({ chat }: { chat: Exclude<ChatId, "experts"> }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [chat, profile, push]);
+  }, [chat, profile, pushPrompt]);
 
   // keep the newest message in view
   useEffect(() => {

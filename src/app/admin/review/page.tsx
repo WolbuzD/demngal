@@ -188,11 +188,12 @@ function Detail({
     const r = await adminBackend.decide(s.id, { action: "approve", transcript: text, meaningCheck: wordish ? meaning : undefined, modelUsed: model, sendToStudio: studio });
     onDone(r);
   };
-  const reject = async (reason: RejectReason) => {
+  const [again, setAgain] = useState(true);
+  const reject = async (reason: RejectReason, recordAgain?: boolean) => {
     setErr("");
     if (reason === "mismatch" && !text.trim()) return setErr("Speech-only recordings still need the Pular transcript.");
     setBusy(true);
-    const r = await adminBackend.decide(s.id, { action: "reject", reason, transcript: text });
+    const r = await adminBackend.decide(s.id, { action: "reject", reason, transcript: text, again: recordAgain });
     onDone(r);
   };
 
@@ -330,6 +331,35 @@ function Detail({
               </button>
               <button className="btn btn-primary flex-[1.4]" disabled={busy} onClick={approve}>
                 {decided ? "Save changes" : s.expert && text === s.expert.text ? "Approve Expert's text" : "Approve"}
+              </button>
+            </div>
+          ) : s.chat === "studio" ? (
+            <div className="space-y-2 rounded-xl border border-line p-3">
+              <p className="font-semibold">Why can&apos;t we use this Studio line?</p>
+              <p className="text-[12.5px] text-muted">The recording goes to the bin (deleted after 7 days, you can restore it).</p>
+              <button className="opt w-full" disabled={busy} onClick={() => reject("noise", true)}>
+                <b>Noisy / bad sound</b>
+                <span className="block text-[12.5px] text-muted">The line goes back to them: &quot;try again in a quieter place&quot;.</span>
+              </button>
+              <button className="opt w-full" disabled={busy} onClick={() => reject("misread", true)}>
+                <b>Misread the line</b>
+                <span className="block text-[12.5px] text-muted">The line goes back to them: &quot;read it exactly as written&quot;.</span>
+              </button>
+              <button className="opt w-full" disabled={busy} onClick={() => reject("wrong_language", false)}>
+                <b>Wrong language / unusable</b>
+                <span className="block text-[12.5px] text-muted">Not sent back.</span>
+              </button>
+              <div className="rounded-xl border border-line p-2.5">
+                <label className="flex items-center gap-3">
+                  <Toggle on={again} onChange={setAgain} label="Let them record it again" />
+                  <span className="text-[14px]">Let them record it again</span>
+                </label>
+                <button className="btn btn-outline mt-2 min-h-10 w-full" disabled={busy} onClick={() => reject("other", again)}>
+                  Other problem
+                </button>
+              </div>
+              <button className="btn btn-ghost" onClick={() => setRejecting(false)}>
+                Cancel
               </button>
             </div>
           ) : (

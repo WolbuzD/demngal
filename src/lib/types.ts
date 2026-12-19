@@ -42,7 +42,12 @@ export interface Prompt {
   topic: string;
   /** Pre-made audio files (Google Cloud TTS or a human recording). Missing = phone voice fallback. */
   audio?: Partial<Record<Lang, string>>;
+  /** Studio: this line came back after the admin asked to record it again (why → friendly note). */
+  again?: StudioAgainReason;
 }
+
+/** Why a Studio line came back to the same speaker. */
+export type StudioAgainReason = "noise" | "misread" | "other";
 
 export type UploadStatus = "queued" | "sending" | "sent" | "failed";
 export type ReviewStatus = "pending" | "approved" | "rejected";

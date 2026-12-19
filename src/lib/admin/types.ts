@@ -13,7 +13,7 @@ export type Purpose = "asr" | "mt" | "tts";
  *  archived     wrong language or another Fula variety: kept aside, flagged
  */
 export type SubStatus = "pending" | "approved" | "speech_only" | "bin" | "archived";
-export type RejectReason = "noise" | "quiet" | "clipped" | "incomplete" | "mismatch" | "wrong_language" | "other";
+export type RejectReason = "noise" | "quiet" | "clipped" | "incomplete" | "mismatch" | "wrong_language" | "misread" | "other";
 
 export interface AdminPrompt extends Prompt {
   audience: Audience;
@@ -115,6 +115,8 @@ export interface ReviewDecision {
   modelUsed?: string;
   reason?: RejectReason;
   sendToStudio?: boolean;
+  /** Studio reject: send the line back to the same speaker to record again. */
+  again?: boolean;
 }
 
 export interface ExportRow {

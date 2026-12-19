@@ -143,6 +143,10 @@ export const supabaseAdmin: AdminBackend = {
   async decide(id, d) {
     const cur = await getOne(id);
     must(await sb().from("recordings").update(toColumns(decisionPatch(cur, d))).eq("id", id));
+    // Studio "record it again": the line goes back into that speaker's Studio queue
+    if (cur.chat === "studio" && d.action === "reject" && d.again) {
+      must(await sb().from("prompt_done").delete().match({ speaker_id: cur.speakerId, chat: "studio", prompt_id: cur.promptId }));
+    }
     const after = await getOne(id);
     await syncStudioLine(after);
     return after;

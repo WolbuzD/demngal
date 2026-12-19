@@ -6,7 +6,7 @@ import { config } from "../../config";
 import { DEMO_PROMPTS, DRAFT_POOL } from "../../demo-data";
 import { activePrompts } from "./promptStore";
 import { deleteAudio, getAudio, putAudio } from "../../idb";
-import type { ChatId, ExpertTask, Profile, Prompt, Recording, Session } from "../../types";
+import type { ChatId, ExpertTask, Profile, Prompt, Recording, Session, StudioAgainReason } from "../../types";
 import { hash, ls, rng, sleep, uid } from "../../util";
 import { demoSound } from "../../audio/demoSound";
 import type { Backend, PromptFilter } from "../types";
@@ -18,6 +18,8 @@ const usersKey = "users"; // contact -> userId
 const profileKey = (u: string) => "profile_" + u;
 const recsKey = (u: string) => "recs_" + u;
 const doneKey = (u: string, chat: ChatId) => "done_" + chat + "_" + u;
+/** Studio lines the admin sent back to this person (demo: same phone). Read by the demo admin too. */
+export const againKey = (u: string) => "studio_again_" + u;
 
 function currentUser(): Session {
   const s = ls.get<Session | null>(sessionKey, null);
@@ -106,7 +108,13 @@ export const demoBackend: Backend = {
   async nextPrompt(chat, filter, profile, skipIds) {
     const s = currentUser();
     const done = new Set([...ls.get<string[]>(doneKey(s.userId, chat), []), ...skipIds]);
-    if (chat === "studio") return activePrompts("studio").find((p) => !done.has(p.id)) ?? null;
+    if (chat === "studio") {
+      // lines the admin sent back ("record it again") come first, with a friendly note
+      const again = ls.get<Record<string, StudioAgainReason>>(againKey(s.userId), {});
+      const pool = activePrompts("studio").filter((p) => !done.has(p.id));
+      const back = pool.find((p) => again[p.id]);
+      return back ? { ...back, again: again[back.id] } : (pool[0] ?? null);
+    }
     const pool = activePrompts("everyone");
     const kinds = kindsFor(filter, profile);
     // rotate through kinds so "Mix" feels varied
@@ -124,6 +132,11 @@ export const demoBackend: Backend = {
     const k = doneKey(s.userId, chat);
     const done = ls.get<string[]>(k, []);
     if (!done.includes(promptId)) ls.set(k, [...done, promptId]);
+    const again = ls.get<Record<string, StudioAgainReason>>(againKey(s.userId), {});
+    if (chat === "studio" && again[promptId]) {
+      delete again[promptId];
+      ls.set(againKey(s.userId), again);
+    }
   },
 
   async uploadRecording(rec, audio, onProgress) {
